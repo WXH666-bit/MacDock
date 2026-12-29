@@ -4,6 +4,8 @@
 
 <h1 align="center">MacDock</h1>
 
+> **[MacDock 2.0 原生预览版](native/README.md)** 已在 `native/` 下独立开发，使用 C++23 和 DirectX。构建与使用方法见链接，下文介绍原有 WPF 版。
+
 <p align="center">
   用 C#、WPF 和 Win32 构建的 Windows 桌面增强程序，为 Windows 带来 Dock、顶部菜单栏和可恢复的任务栏接管体验。
 </p>

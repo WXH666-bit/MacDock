@@ -22,3 +22,5 @@ docs/superpowers/
 
 # 日志
 *.log
+
+/tests/tmp/
