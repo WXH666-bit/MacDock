@@ -16,6 +16,7 @@ void check(HRESULT hr);
 struct Style {
     bool light = lightTheme(), transparency = transparent();
     int quality = 1;
+    Finish finish = Finish::Frosted;
 };
 struct Motion {
     float cursor = -1, amount = 1, bounce = 0, dragX = 0, insertionX = -1;

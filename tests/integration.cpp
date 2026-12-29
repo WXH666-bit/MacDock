@@ -9,6 +9,22 @@ namespace {
 App *app;
 int phase = 0, retries = 0;
 std::vector<HWND> windows;
+HWND plateTest;
+constexpr COLORREF blue = RGB(37, 107, 192);
+LRESULT CALLBACK paintPlate(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg != WM_PAINT)
+        return DefWindowProcW(h, msg, wp, lp);
+    PAINTSTRUCT ps{};
+    auto dc = BeginPaint(h, &ps);
+    RECT r{};
+    GetClientRect(h, &r);
+    FillRect(dc, &r, HBRUSH(GetStockObject(BLACK_BRUSH)));
+    r.left = r.right / 2;
+    SetDCBrushColor(dc, blue);
+    FillRect(dc, &r, HBRUSH(GetStockObject(DC_BRUSH)));
+    EndPaint(h, &ps);
+    return 0;
+}
 std::string problem;
 void assertThat(bool pass, const char *title) {
     if (!pass)
@@ -35,12 +51,42 @@ void pumpTest() {
         return pid && pid == app->session.processId();
     };
     switch (phase) {
-    case 0: {
+    case 0:
+    case 15:
+    case 16:
+    case 17: {
         if (!app->gfx->loaded() || !v.shown || v.m.amount < 1)
             return;
         std::cout << "material=" << v.glass << " dpi=" << v.s.scale << " items=" << app->items.size()
                   << std::endl;
         assertThat(v.layout.slots.size() >= 3, "not enough icons");
+        if (app->style.transparency) {
+            DwmFlush();
+            HDC screen = GetDC(nullptr);
+            RECT r = v.rest;
+            auto px = v.s.px(2);
+            bool clear = true;
+            for (auto x : {r.left + px, r.right - px})
+                for (auto y : {r.top + px, r.bottom - px})
+                    clear &= GetPixel(screen, x, y) == (x < (r.left + r.right)/2 ? RGB(0, 0, 0) : blue);
+            auto fill = GetPixel(screen, (3*r.left + r.right) / 4, r.top + v.s.px(5));
+            auto bright = GetPixel(screen, (r.left + 3*r.right) / 4, r.top + v.s.px(5));
+            ReleaseDC(nullptr, screen);
+            std::cout << "finish=" << int(app->prefs.finish) << " clear corners=" << clear
+                      << " tint over black=" << int(GetRValue(fill)) << " blue=" << int(GetBValue(bright)) << std::endl;
+            assertThat(clear && GetRValue(fill) < 100 && GetBValue(bright) > 130, "opaque rectangle or excessive tint");
+            if (phase == 15)
+                assertThat(!v.glass && fill == RGB(0,0,0) && bright == blue, "floating plate visible");
+        }
+        if (phase != 17) {
+            auto prefs = app->prefs;
+            prefs.finish = phase == 0 ? Finish::Floating : phase == 15 ? Finish::Liquid : Finish::Frosted;
+            app->toggle(prefs);
+            phase = phase == 0 ? 15 : phase + 1;
+            return;
+        }
+        phase = 0;
+        DestroyWindow(plateTest);
         auto first = v.layout.slots[0], third = v.layout.slots[2];
         auto at = [&](float x) { return MAKELPARAM(v.s.px(x), v.s.px(v.layout.bottom - 10)); };
         auto old = app->items.front();
@@ -127,6 +173,8 @@ void pumpTest() {
         if (!waitForSettings())
             return;
         int q = phase == 7 ? 0 : 2;
+        SendDlgItemMessageW(dlg, 16, CB_SETCURSEL, phase == 7 ? 0 : 2, 0);
+        PostMessageW(dlg, WM_COMMAND, MAKEWPARAM(16, CBN_SELCHANGE), LPARAM(GetDlgItem(dlg, 16)));
         SendDlgItemMessageW(dlg, 10, CB_SETCURSEL, q, 0);
         PostMessageW(dlg, WM_COMMAND, MAKEWPARAM(10, CBN_SELCHANGE), LPARAM(GetDlgItem(dlg, 10)));
         next();
@@ -137,6 +185,7 @@ void pumpTest() {
     case 8: {
         if (!waitForSettings() || app->prefs.quality != (phase == 8 ? 0 : 2))
             return;
+        assertThat(app->style.finish == (phase == 8 ? Finish::Floating : Finish::Liquid), "preview style");
         if (phase != 8)
             command(dlg, phase == 4 ? IDCANCEL : IDOK);
         else {
@@ -156,6 +205,7 @@ void pumpTest() {
         assertThat(loadConfig(app->file, saved), "config file");
         int expected = phase == 9 ? 1 : 2;
         assertThat(app->prefs.quality == expected && saved.prefs.quality == expected, "restore/apply");
+        assertThat(int(app->style.finish) == expected && int(saved.prefs.finish) == expected, "style restore/apply");
         if (phase == 11) {
             std::cout << "PASS isolated app + preview + settings" << std::endl;
             PostQuitMessage(0);
@@ -194,7 +244,21 @@ int main() try {
         app->testing = true;
         app->file = dir / L"dock.json";
         app->config.pins = defaults(true);
+        // Known background underneath the actual DWM-composited surface, including the four corners.
+        WNDCLASSW black{};
+        black.lpfnWndProc = paintPlate;
+        black.hInstance = GetModuleHandleW(nullptr);
+        black.lpszClassName = L"MacDock.TestBackground";
+        black.hbrBackground = HBRUSH(GetStockObject(BLACK_BRUSH));
+        RegisterClassW(&black);
+        plateTest = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW, black.lpszClassName,
+                                    L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, black.hInstance, nullptr);
+        assertThat(plateTest != nullptr, "test background");
         app->create();
+        auto& view = *app->views.front();
+        auto r = view.rest;
+        SetWindowPos(plateTest, view.h, r.left - 30, r.top - 30, r.right - r.left + 60, r.bottom - r.top + 60,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
         auto timer = SetTimer(nullptr, 0, 120, tick);
         result = app->run();
         KillTimer(nullptr, timer);

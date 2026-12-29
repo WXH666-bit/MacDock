@@ -77,6 +77,7 @@ void App::create() {
     }
     prefs = config.prefs;
     style.quality = prefs.quality;
+    style.finish = prefs.finish;
     items = catalog.combined(config.pins);
     gfx = std::make_unique<Graphics>(host);
     updateScreens();
@@ -143,6 +144,7 @@ void App::toggle(Prefs p) {
         return;
     prefs = p;
     style.quality = p.quality;
+    style.finish = p.finish;
     for (auto &v : views)
         v->place(v->layout.start);
     sync();
@@ -364,7 +366,7 @@ LRESULT CALLBACK App::proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             KillTimer(h, w);
             bool day = lightTheme(), trans = transparent();
             if (day != a->style.light || trans != a->style.transparency) {
-                a->style = {day, trans, a->prefs.quality};
+                a->style = {day, trans, a->prefs.quality, a->prefs.finish};
                 for (auto &v : a->views)
                     v->place(v->layout.start);
             }

@@ -50,6 +50,8 @@ int wmain(int argc, wchar_t **argv) try {
     layout.reset(items, {}, (screen.work.right - screen.work.left) / screen.scale, 0);
     Style style;
     style.quality = argc > 1 ? _wtoi(argv[1]) : 1;
+    if (argc > 3)
+        style.finish = Finish(_wtoi(argv[3]));
     int seconds = argc > 2 ? _wtoi(argv[2]) : 0;
     std::cout << "quality=" << style.quality << " items=" << items.size() << " scale=" << screen.scale
               << " Hz=" << screen.hz << std::endl;

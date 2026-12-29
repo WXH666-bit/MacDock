@@ -19,9 +19,8 @@ void positionFixture() {
         return;
     // Keep the benchmark away from the user's input and full-screen content.
     for (auto &v : app->views)
-        for (auto h : {v->h, v->back})
-            SetWindowPos(h, nullptr, GetSystemMetrics(SM_XVIRTUALSCREEN) - 4000, 0, 0, 0,
-                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(v->h, nullptr, GetSystemMetrics(SM_XVIRTUALSCREEN) - 4000, 0, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 double cpu() {
     FILETIME a, b, k, u;

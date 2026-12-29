@@ -9,8 +9,10 @@
 namespace dock {
 using std::wstring;
 namespace fs = std::filesystem;
+enum class Finish : int { Floating, Frosted, Liquid };
 struct Prefs {
     int quality = 1, size = 52, zoom = 84, hide = 1, monitors = 0;
+    Finish finish = Finish::Frosted;
     bool valid() const;
     bool operator==(const Prefs &) const = default;
 };

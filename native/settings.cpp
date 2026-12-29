@@ -30,6 +30,7 @@ bool exchange(Change action) {
 }
 void fill(HWND h) {
     changing = true;
+    SendDlgItemMessageW(h, 16, CB_SETCURSEL, int(value.finish), 0);
     SendDlgItemMessageW(h, 10, CB_SETCURSEL, value.quality, 0);
     SendDlgItemMessageW(h, 14, CB_SETCURSEL, value.monitors, 0);
     CheckDlgButton(h, 13, value.hide ? BST_CHECKED : BST_UNCHECKED);
@@ -48,6 +49,8 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM w, LPARAM) {
         DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
         SendMessageW(h, WM_SETICON, ICON_SMALL,
                      LPARAM(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
+        for (auto name : {L"悬浮", L"轻透玻璃", L"液态玻璃"})
+            SendDlgItemMessageW(h, 16, CB_ADDSTRING, 0, LPARAM(name));
         for (auto name : {L"轻量", L"平衡", L"极致"})
             SendDlgItemMessageW(h, 10, CB_ADDSTRING, 0, LPARAM(name));
         for (auto name : {L"智能跟随", L"仅主屏", L"每屏独立"})
@@ -75,7 +78,9 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM w, LPARAM) {
         if (id == 15) {
             value = {};
             fill(h);
-        } else if (msg == WM_HSCROLL || id == 13 || ((id == 10 || id == 14) && HIWORD(w) == CBN_SELCHANGE)) {
+        } else if (msg == WM_HSCROLL || id == 13 ||
+                   ((id == 10 || id == 14 || id == 16) && HIWORD(w) == CBN_SELCHANGE)) {
+            value.finish = Finish(SendDlgItemMessageW(h, 16, CB_GETCURSEL, 0, 0));
             value.quality = int(SendDlgItemMessageW(h, 10, CB_GETCURSEL, 0, 0));
             value.monitors = int(SendDlgItemMessageW(h, 14, CB_GETCURSEL, 0, 0));
             value.hide = IsDlgButtonChecked(h, 13) == BST_CHECKED;

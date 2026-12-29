@@ -235,28 +235,35 @@ void Graphics::draw(Surface &s, const Layout &l, const Style &style, const Motio
     auto b = l.bar();
     bool light = style.light;
     unsigned ink = light ? 0x161821 : 0xfafaff;
-    unsigned base = light ? 0xeceff5 : 0x222632;
+    unsigned base = light ? 0xd2ddec : 0x171b27;
     int q = style.quality;
-    float a = style.transparency ? (glass ? .38f : q ? .76f : .89f) : 1.f;
+    bool floating = style.finish == Finish::Floating;
+    bool liquid = style.finish == Finish::Liquid;
+    float a = style.transparency ? (glass ? .16f : .20f) : 1.f;
     float offset = (1 - m.amount) * (l.peak + 30);
-    bool premium = q == 2 && d3d->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0;
-    if (premium)
+    bool shader = liquid && d3d->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_0;
+    if (shader)
         material(s, {b.l, b.t + offset, b.r, b.b + offset}, dpi, m.cursor, light, a);
     dc->SetTarget(s.pixels.Get());
     dc->SetDpi(96 * dpi, 96 * dpi);
     dc->BeginDraw();
     dc->SetTransform(Matrix3x2F::Translation(0, offset));
-    if (!premium) {
+    if (!shader)
         dc->Clear(ColorF(0u, 0));
-        for (int j = 1; j <= 5; j++) {
-            auto shadow = inset(b, -float(j));
-            shadow.t += 2;
-            shadow.b += 2;
-            rect(shadow, 21.f + j, 0x070916, .034f);
+    if (!shader && !floating) {
+        // A stroke casts the shadow outside the plate without darkening the entire fill.
+        for (int j = 1; j <= (q ? 4 : 1); j++) {
+            float spread = float(j);
+            auto shadow = inset(b, -spread);
+            shadow.t += 1;
+            shadow.b += 1;
+            rect(shadow, 21 + spread, 0x070916, .068f / spread, 1.5f);
         }
-        gradient(b, 21, light ? 0xffffff : 0x49505f, a, base, a + .04f > 1 ? 1 : a + .04f);
-        gradient(inset(b, .5f), 20.5f, 0xffffff, light ? .87f : .52f, 0xffffff, .13f, 1.f);
-        rect(inset(b, -.35f), 21.4f, 0x111827, .18f, .65f);
+        gradient(b, 21, light ? 0xffffff : 0x515870, std::min(1.f, a + .04f), base, a);
+        gradient(inset(b, .45f), 20.55f, 0xffffff, liquid ? .78f : .53f, 0xffffff, .16f, .85f);
+        if (liquid || (q == 2 && m.cursor >= 0)) {
+            rect(inset(b, 1.45f), 19.55f, 0xd4edff, liquid ? .19f : .08f, 1.35f);
+        }
     }
     if (items.empty())
         label(b, L"＋", ink);
@@ -283,16 +290,19 @@ void Graphics::draw(Surface &s, const Layout &l, const Style &style, const Motio
         }
         float bottom = l.bottom + (ghost ? -11.f : 0.f) - (index == m.clicked ? m.bounce : 0);
         auto box = inset(slot.rect(bottom), slot.size * (index == m.pressed ? .093f : .036f));
-        if (q > 0) {
-            for (int k = 0; k < 4; k++) {
+        if (q > 0 || floating) {
+            for (int k = 0; k < (q == 2 ? 6 : q ? 4 : 2); k++) {
                 float half = box.width() * (.24f + .042f * k);
                 dc->FillEllipse(Ellipse(Point2F(slot.x, box.b), half, 1.2f + .7f * k),
                                 color(0x080c1a, alpha * .049f));
             }
         }
         icon(item, box, alpha, px);
-        if (!ghost && catalog.apps.contains(key(item)))
+        if (!ghost && catalog.apps.contains(key(item))) {
+            dc->FillEllipse(Ellipse(Point2F(slot.x, b.b - 6), 2.7f, 2.7f),
+                            color(light ? 0xffffff : 0x070916, .45f));
             dc->FillEllipse(Ellipse(Point2F(slot.x, b.b - 6), 2, 2), color(ink, .94f));
+        }
         if (m.label == index && !ghost) {
             auto name = item.name;
             if (name.size() > 24)

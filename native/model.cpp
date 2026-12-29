@@ -2,7 +2,8 @@
 namespace dock {
 bool Prefs::valid() const {
     return quality >= 0 && quality <= 2 && size >= 36 && size <= 72 && zoom >= 60 && zoom <= 112 &&
-           hide >= 0 && hide <= 1 && monitors >= 0 && monitors <= 2;
+           hide >= 0 && hide <= 1 && monitors >= 0 && monitors <= 2 &&
+           finish >= Finish::Floating && finish <= Finish::Liquid;
 }
 void movePin(std::vector<Item> &pins, int from, int at) {
     int n = int(pins.size());

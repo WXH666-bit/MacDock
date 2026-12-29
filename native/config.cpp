@@ -22,7 +22,8 @@ bool loadConfig(const fs::path &path, Config &out) try {
         return false;
     Config next;
     next.prefs = {number(root, L"quality"), number(root, L"size"), number(root, L"zoom"),
-                  number(root, L"hide"), number(root, L"monitors")};
+                  number(root, L"hide"), number(root, L"monitors"),
+                  root.HasKey(L"finish") ? Finish(number(root, L"finish")) : Finish::Frosted};
     if (!next.prefs.valid())
         return false;
     for (auto v : root.GetNamedArray(L"pins")) {
@@ -53,6 +54,7 @@ bool storeConfig(const fs::path &path, const Config &c) try {
     auto num = JsonValue::CreateNumberValue;
     root.Insert(L"version", num(1));
     root.Insert(L"quality", num(c.prefs.quality));
+    root.Insert(L"finish", num(int(c.prefs.finish)));
     root.Insert(L"size", num(c.prefs.size));
     root.Insert(L"zoom", num(c.prefs.zoom));
     root.Insert(L"hide", num(c.prefs.hide));

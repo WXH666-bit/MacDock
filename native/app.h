@@ -16,8 +16,10 @@ constexpr wchar_t hostClass[] = L"MacDock2.Host";
 constexpr wchar_t viewClass[] = L"MacDock2.Dock";
 constexpr int scanTimer = 1, prefTimer = 2, topologyTimer = 3;
 struct View;
+struct Backdrop;
 struct App {
     HWND host = nullptr;
+    ComPtr<IUnknown> queue;
     std::unique_ptr<Graphics> gfx;
     Config config;
     Prefs prefs;
@@ -52,7 +54,9 @@ struct App {
 struct View {
     App &app;
     Screen s;
-    HWND h = nullptr, back = nullptr;
+    HWND h = nullptr;
+    std::shared_ptr<Backdrop> backdrop;
+    bool blurUnavailable = false;
     Surface surface;
     Layout layout;
     Motion m;
@@ -71,6 +75,7 @@ struct View {
     void place(int first = 0);
     void request();
     void paint();
+    void syncBackdrop(Box bounds);
     void visibility();
     void pointer(POINT);
     void setHover(int);

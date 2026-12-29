@@ -68,11 +68,9 @@ class FileDrop final : public IDropTarget {
 };
 View::View(App &a, Screen screen) : app(a), s(screen) {
     auto ex = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
-    back = CreateWindowExW(ex | WS_EX_TRANSPARENT, L"Static", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
-                           GetModuleHandleW(nullptr), nullptr);
     h = CreateWindowExW(ex | WS_EX_NOREDIRECTIONBITMAP, viewClass, L"MacDock", WS_POPUP, 0, 0, 1, 1, nullptr,
                         nullptr, GetModuleHandleW(nullptr), this);
-    if (!h || !back)
+    if (!h)
         throw std::runtime_error("Dock window");
     auto drop = new FileDrop(*this);
     auto hr = RegisterDragDrop(h, drop);
@@ -85,8 +83,8 @@ View::View(App &a, Screen screen) : app(a), s(screen) {
 View::~View() {
     RevokeDragDrop(h);
     surface = {};
+    backdrop.reset();
     DestroyWindow(h);
-    DestroyWindow(back);
 }
 void View::place(int first) {
     setHover(-1);
@@ -103,19 +101,6 @@ void View::place(int first) {
     rest = {left + s.px(b.l), base.top + s.px(b.t), left + s.px(b.r), base.top + s.px(b.b)};
     clip = {};
     SetWindowPos(h, HWND_TOPMOST, left, base.top, w, ht, SWP_NOACTIVATE);
-    if (app.prefs.quality && app.style.transparency) {
-        MARGINS margin{-1};
-        DwmExtendFrameIntoClientArea(back, &margin);
-        BOOL dark = !app.style.light;
-        DwmSetWindowAttribute(back, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
-        auto type = DWMSBT_TRANSIENTWINDOW;
-        glass = SUCCEEDED(DwmSetWindowAttribute(back, DWMWA_SYSTEMBACKDROP_TYPE, &type, sizeof(type)));
-        int bw = rest.right - rest.left, bh = rest.bottom - rest.top, radius = s.px(42);
-        SetWindowRgn(back, CreateRoundRectRgn(0, 0, bw + 1, bh + 1, radius, radius), FALSE);
-        SetWindowPos(back, h, rest.left, rest.top, bw, bh, SWP_NOACTIVATE);
-    } else
-        glass = false;
-    ShowWindow(back, SW_HIDE);
     request();
 }
 void View::request() {
@@ -162,7 +147,6 @@ void View::paint() {
         animating = true;
     if (m.amount == 0) {
         ShowWindow(h, SW_HIDE);
-        ShowWindow(back, SW_HIDE);
         shown = false;
         return;
     }
@@ -176,14 +160,8 @@ void View::paint() {
         clip = area;
         SetWindowRgn(h, CreateRectRgnIndirect(&area), FALSE);
     }
-    bool bg = glass && m.amount == 1;
-    if (bg != bool(IsWindowVisible(back))) {
-        if (bg)
-            SetWindowPos(back, h, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
-        else
-            ShowWindow(back, SW_HIDE);
-    }
-    app.gfx->draw(surface, layout, app.style, m, app.items, app.catalog, s.scale, bg);
+    syncBackdrop(b);
+    app.gfx->draw(surface, layout, app.style, m, app.items, app.catalog, s.scale, glass);
     ++app.paints;
     if (animating)
         ++app.animated;
@@ -225,7 +203,6 @@ void View::visibility() {
         setHover(-1);
         m.amount = 0;
         shown = false;
-        ShowWindow(back, SW_HIDE);
         ShowWindow(h, SW_HIDE);
     }
     if (wanted == visible)
@@ -238,7 +215,6 @@ void View::visibility() {
         if (blocked || !active) {
             m.amount = 0;
             shown = false;
-            ShowWindow(back, SW_HIDE);
             ShowWindow(h, SW_HIDE);
         }
     }

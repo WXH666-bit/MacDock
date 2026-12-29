@@ -124,7 +124,19 @@ static void stateTests() {
     CloseHandle(event);
     fs::remove(link);
     std::cout << "PASS shortcut / arguments / controlled application launch\n";
-    Config saved{{2, 60, 105, 0, 1}, pins}, out;
+    Config saved{{2, 60, 105, 0, 1, Finish::Liquid}, pins}, out;
+    std::ofstream(file) << R"({"version":1,"quality":2,"size":52,"zoom":84,"hide":1,"monitors":0,"pins":[]})";
+    REQUIRE(loadConfig(file, out) && out.prefs.quality == 2 && out.prefs.finish == Finish::Frosted);
+    for (int q = 0; q < 3; ++q) {
+        for (int f = 0; f < 3; ++f) {
+            auto variant = saved;
+            variant.prefs.finish = Finish(f);
+            variant.prefs.quality = q;
+            REQUIRE(storeConfig(file, variant) && loadConfig(file, out) && out == variant);
+        }
+    }
+    out.prefs.finish = Finish(3);
+    REQUIRE(!storeConfig(file, out));
     REQUIRE(storeConfig(file, saved));
     REQUIRE(loadConfig(file, out) && out == saved);
     saved.pins.clear();
